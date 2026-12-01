@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --survey-bg: #f5efe4;
+    --survey-surface: #fcf9f2;
+    --survey-surface-elevated: #f1e9da;
+    --survey-ink: #1f2421;
+    --survey-ink-muted: #5d625c;
+    --survey-border: #ddd3c1;
+    --survey-accent: #9a632c;
+  }
+
+  .dark {
+    --survey-bg: #141716;
+    --survey-surface: #1d211f;
+    --survey-surface-elevated: #262b28;
+    --survey-ink: #ede7dc;
+    --survey-ink-muted: #9fa69e;
+    --survey-border: #2f3632;
+    --survey-accent: #d49b54;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background-color: var(--survey-bg);
+    color: var(--survey-ink);
+  }
+
+  .dark body {
+    letter-spacing: 0.01em;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom quiet archival scrollbars */
+.survey-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.survey-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.survey-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(125, 118, 105, 0.32);
+  border-radius: 3px;
+}
+
+.dark .survey-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(176, 170, 158, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

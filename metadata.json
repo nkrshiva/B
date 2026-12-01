@@ -1,0 +1,6 @@
+{
+  "name": "Archival 3D Land Survey Map",
+  "description": "Interactive Three.js 3D architectural cadastral land survey model with computed areas, edge lengths in kadi and feet, light and dark archival drafting modes, and standalone HTML export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
