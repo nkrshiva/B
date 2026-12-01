@@ -40,7 +40,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
   const givenJson = JSON.stringify(GIVEN_LENGTHS);
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -190,7 +190,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
           <button id="btnFeet" type="button">Feet</button>
         </div>
         <button id="btnWhole" class="btn-outline" type="button">Whole Land</button>
-        <button id="btnTheme" class="btn-outline" type="button" aria-label="Toggle dark mode">Dark Mode</button>
+        <button id="btnTheme" class="btn-outline" type="button" aria-label="Toggle light or dark mode">Light Mode</button>
       </div>
     </header>
     <main>
@@ -270,7 +270,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
         v2: compileVersion(RAW_PLANS.v2)
       };
 
-      let state = { version: '${initialVersion}', selected: null, unit: 'kadi', theme: 'light' };
+      let state = { version: '${initialVersion}', selected: null, unit: 'kadi', theme: 'dark' };
       const svg = document.getElementById('surveySvg');
       const panel = document.getElementById('detailsPanel');
       const planNote = document.getElementById('planNote');

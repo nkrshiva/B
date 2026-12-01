@@ -271,11 +271,22 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     scene.environmentIntensity = 0.55;
     pmremGenerator.dispose();
 
-    // Camera
+    // Camera (adapts FOV on narrow/portrait mobile screens so the full survey plot fits horizontally)
+    const computeResponsiveFov = (asp: number): number => {
+      if (asp >= 1.15) return 36;
+      const halfTan =
+        Math.tan(THREE.MathUtils.degToRad(18)) * (1.15 / Math.max(0.42, asp));
+      return Math.min(64, THREE.MathUtils.radToDeg(2 * Math.atan(halfTan)));
+    };
     const aspect =
       (container.clientWidth || window.innerWidth) /
       Math.max(1, container.clientHeight || window.innerHeight);
-    const camera = new THREE.PerspectiveCamera(36, aspect, 0.2, 180);
+    const camera = new THREE.PerspectiveCamera(
+      computeResponsiveFov(aspect),
+      aspect,
+      0.2,
+      180,
+    );
     camera.position.set(-10.5, 16.5, 17.5);
 
     // OrbitControls
@@ -290,11 +301,15 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     controls.update();
 
     // Balanced 3-Point Warm/Cool Studio Rig (1 Shadow Caster)
-    const hemiLight = new THREE.HemisphereLight(0xdce8f2, 0x8f7a60, 0.72);
+    const hemiLight = new THREE.HemisphereLight(
+      initialDark ? 0x9cb8d4 : 0xdce8f2,
+      initialDark ? 0x2e2a24 : 0x8f7a60,
+      initialDark ? 0.68 : 0.76,
+    );
     hemiLight.position.set(0, 30, 0);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.65);
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, initialDark ? 1.5 : 1.65);
     keyLight.position.set(13, 22, 14);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.width = 2048;
@@ -310,7 +325,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     keyLight.shadow.normalBias = 0.025;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xc4d7eb, 0.55);
+    const rimLight = new THREE.DirectionalLight(0xc4d7eb, initialDark ? 0.72 : 0.55);
     rimLight.position.set(-15, 11, -14);
     scene.add(rimLight);
 
@@ -838,6 +853,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
       const w = container.clientWidth || window.innerWidth;
       const h = Math.max(1, container.clientHeight || window.innerHeight);
       camera.aspect = w / h;
+      camera.fov = computeResponsiveFov(camera.aspect);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));

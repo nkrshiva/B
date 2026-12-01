@@ -58,7 +58,7 @@ export const SurveyInspector: React.FC<SurveyInspectorProps> = ({
     <aside
       aria-label="Cadastral survey details panel"
       aria-live="polite"
-      className="fixed inset-x-3 bottom-3 z-30 flex max-h-[56vh] flex-col overflow-hidden rounded-xl border border-[#ddd3c1] bg-[#fcf9f2] text-[#1f2421] shadow-lg lg:top-[68px] lg:right-4 lg:bottom-4 lg:left-auto lg:max-h-none lg:w-[392px] dark:border-[#2f3632] dark:bg-[#1d211f] dark:text-[#ede7dc]"
+      className="fixed inset-x-2.5 bottom-2.5 z-30 flex max-h-[54vh] flex-col overflow-hidden rounded-xl border border-[#ddd3c1] bg-[#fcf9f2] text-[#1f2421] shadow-lg sm:inset-x-3 sm:bottom-3 sm:max-h-[56vh] lg:top-[68px] lg:right-4 lg:bottom-4 lg:left-auto lg:max-h-none lg:w-[392px] dark:border-[#2f3632] dark:bg-[#1d211f] dark:text-[#ede7dc]"
     >
       {/* Inspector Header */}
       <div className="flex items-center justify-between gap-2 border-b border-[#ddd3c1] px-4 py-3 dark:border-[#2f3632]">
