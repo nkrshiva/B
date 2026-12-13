@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
+  REGION_BY_ID,
+  SURFACE_REGIONS,
   SURVEY_BOUNDS,
-  SURVEY_PLANS,
   SURVEY_POINTS,
   formatLengthShort,
-  type PlanVersion,
   type ThemeMode,
   type UnitMode,
 } from '../data/surveyMath';
@@ -17,7 +17,6 @@ import { createProceduralTextures } from './textures';
 export type CameraPreset = 'isometric' | 'plan' | 'road' | 'focus';
 
 interface SurveyScene3DProps {
-  planVersion: PlanVersion;
   selectedRegionId: string | null;
   hoveredRegionId: string | null;
   unit: UnitMode;
@@ -31,7 +30,6 @@ interface SurveyScene3DProps {
 }
 
 interface SlabEntry {
-  version: PlanVersion;
   regionId: string;
   pieceIndex: number;
   group: THREE.Group;
@@ -69,7 +67,6 @@ function detectSoftwareWebGL(): boolean {
 }
 
 export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
-  planVersion,
   selectedRegionId,
   hoveredRegionId,
   unit,
@@ -90,10 +87,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
   const edgeLabelRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const roadLabelRef = useRef<HTMLDivElement | null>(null);
 
-  const activePlan = SURVEY_PLANS[planVersion];
-
   const stateRef = useRef({
-    planVersion,
     selectedRegionId,
     hoveredRegionId,
     unit,
@@ -105,7 +99,6 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
   });
 
   stateRef.current = {
-    planVersion,
     selectedRegionId,
     hoveredRegionId,
     unit,
@@ -119,17 +112,15 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
   const sceneApiRef = useRef<{
     requestRender: () => void;
     applyTheme: (dark: boolean) => void;
-    setPlanVersion: (version: PlanVersion) => void;
     setCameraPreset: (
       preset: CameraPreset,
       regionId: string | null,
-      version: PlanVersion,
       inspectorOpen: boolean,
     ) => void;
     setReliefScale: (scale: number) => void;
   } | null>(null);
 
-  // Parcel center label descriptors for active plan
+  // Parcel center label descriptors for V1 plan
   const parcelLabelItems = useMemo(() => {
     const items: {
       key: string;
@@ -137,10 +128,9 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
       pieceIndex: number;
       text: string;
       sub?: string;
-      locked: boolean;
       worldPos: THREE.Vector3;
     }[] = [];
-    for (const r of activePlan.surfaceRegions) {
+    for (const r of SURFACE_REGIONS) {
       r.pieces.forEach((p, idx) => {
         const text =
           r.id === 'mutual-road'
@@ -150,18 +140,17 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
               : r.name;
         const sub = r.pieces.length > 1 ? p.zone : r.category === 'partition' ? p.zone : undefined;
         items.push({
-          key: `${planVersion}-${r.id}-${idx}`,
+          key: `${r.id}-${idx}`,
           regionId: r.id,
           pieceIndex: idx,
           text,
           sub,
-          locked: r.lockedInVersion,
           worldPos: surveyToWorld(p.centroid.x, p.centroid.y, r.baseElevation),
         });
       });
     }
     return items;
-  }, [activePlan, planVersion]);
+  }, []);
 
   const parcelLabelItemsRef = useRef(parcelLabelItems);
   parcelLabelItemsRef.current = parcelLabelItems;
@@ -169,20 +158,20 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
   // Active vertices to display on the map
   const visibleVertices = useMemo(() => {
     const ids = new Set<string>(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
-    if (selectedRegionId && activePlan.regionById[selectedRegionId]) {
-      for (const v of activePlan.regionById[selectedRegionId].uniqueVertices) {
+    if (selectedRegionId && REGION_BY_ID[selectedRegionId]) {
+      for (const v of REGION_BY_ID[selectedRegionId].uniqueVertices) {
         ids.add(v.id);
       }
     }
     return Array.from(ids)
-      .map((id) => activePlan.points[id])
+      .map((id) => SURVEY_POINTS[id])
       .filter(Boolean);
-  }, [activePlan, selectedRegionId]);
+  }, [selectedRegionId]);
 
   // Active edge-length callouts for the currently selected region
   const activeEdges = useMemo(() => {
-    if (!selectedRegionId || !activePlan.regionById[selectedRegionId]) return [];
-    const region = activePlan.regionById[selectedRegionId];
+    if (!selectedRegionId || !REGION_BY_ID[selectedRegionId]) return [];
+    const region = REGION_BY_ID[selectedRegionId];
     const edges: {
       key: string;
       label: string;
@@ -192,7 +181,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     region.pieces.forEach((piece, pIdx) => {
       piece.edges.forEach((e, eIdx) => {
         edges.push({
-          key: `${planVersion}-${region.id}-${pIdx}-${eIdx}-${e.from}-${e.to}`,
+          key: `${region.id}-${pIdx}-${eIdx}-${e.from}-${e.to}`,
           label: e.label,
           lengthKadi: e.lengthKadi,
           worldPos: surveyToWorld(e.midpoint.x, e.midpoint.y, region.baseElevation),
@@ -200,14 +189,14 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
       });
     });
     return edges;
-  }, [activePlan, planVersion, selectedRegionId]);
+  }, [selectedRegionId]);
 
   const activeEdgesRef = useRef(activeEdges);
   activeEdgesRef.current = activeEdges;
   const visibleVerticesRef = useRef(visibleVertices);
   visibleVerticesRef.current = visibleVertices;
 
-  // Mount Three.js scene once (builds both V1 and V2 parcel slab groups for instant switching)
+  // Mount Three.js scene once (builds V1 parcel slab group)
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
@@ -334,99 +323,90 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     const propsController = createSurveyProps(textures, !isSoftwareGl);
     scene.add(propsController.root);
 
-    // Build extruded beveled parcel slab groups for BOTH V1 and V2
-    const versionGroups: Record<PlanVersion, THREE.Group> = {
-      v1: new THREE.Group(),
-      v2: new THREE.Group(),
-    };
-    const versionSlabs: Record<PlanVersion, SlabEntry[]> = { v1: [], v2: [] };
-    const versionPickables: Record<PlanVersion, THREE.Mesh[]> = { v1: [], v2: [] };
+    // Build extruded beveled parcel slab group for V1
+    const slabsGroup = new THREE.Group();
+    scene.add(slabsGroup);
+    const slabs: SlabEntry[] = [];
+    const pickables: THREE.Mesh[] = [];
     const slabDisposables: { dispose: () => void }[] = [];
 
-    (['v1', 'v2'] as const).forEach((ver) => {
-      const plan = SURVEY_PLANS[ver];
-      const vGroup = versionGroups[ver];
-      scene.add(vGroup);
-
-      for (const region of plan.surfaceRegions) {
-        region.pieces.forEach((piece, pieceIndex) => {
-          const shape = new THREE.Shape();
-          piece.points.forEach((pt, idx) => {
-            const sx = (pt.x - SURVEY_BOUNDS.centerX) * WORLD_SCALE;
-            const sy = (pt.y - SURVEY_BOUNDS.centerY) * WORLD_SCALE;
-            if (idx === 0) shape.moveTo(sx, sy);
-            else shape.lineTo(sx, sy);
-          });
-          shape.closePath();
-
-          const depth = region.baseElevation;
-          const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
-            steps: 1,
-            depth,
-            bevelEnabled: true,
-            bevelThickness: 0.022,
-            bevelSize: 0.018,
-            bevelSegments: 2,
-          });
-          extrudeGeo.rotateX(-Math.PI / 2);
-          extrudeGeo.computeVertexNormals();
-          slabDisposables.push(extrudeGeo);
-
-          const palette = initialDark ? region.colors.dark : region.colors.light;
-          const mat = new THREE.MeshStandardMaterial({
-            color: new THREE.Color(palette.fill),
-            map: textures.paperGrain,
-            roughnessMap: textures.paperRoughness,
-            roughness: region.lockedInVersion ? 0.9 : region.category === 'mutual-road' ? 0.88 : 0.78,
-            metalness: region.lockedInVersion ? 0.02 : region.category === 'inner-plot' ? 0.08 : 0.04,
-            transparent: true,
-            opacity: 1,
-          });
-          slabDisposables.push(mat);
-
-          const group = new THREE.Group();
-          const mesh = new THREE.Mesh(extrudeGeo, mat);
-          mesh.castShadow = !isSoftwareGl;
-          mesh.receiveShadow = true;
-          mesh.userData.regionId = region.id;
-          mesh.layers.enable(1);
-          group.add(mesh);
-
-          // Crisp ink perimeter outline on top face
-          const borderPts = piece.points.map((pt) =>
-            surveyToWorld(pt.x, pt.y, depth + 0.028),
-          );
-          const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
-          slabDisposables.push(borderGeo);
-          const borderMat = new THREE.LineBasicMaterial({
-            color: new THREE.Color(palette.stroke),
-            transparent: true,
-            opacity: 0.9,
-          });
-          slabDisposables.push(borderMat);
-          const borderLine = new THREE.LineLoop(borderGeo, borderMat);
-          group.add(borderLine);
-
-          vGroup.add(group);
-          versionPickables[ver].push(mesh);
-
-          versionSlabs[ver].push({
-            version: ver,
-            regionId: region.id,
-            pieceIndex,
-            group,
-            mesh,
-            material: mat,
-            borderLine,
-            borderMat,
-            baseDepth: depth,
-            currentLift: 0,
-            currentOpacity: 1,
-            centroidWorld: surveyToWorld(piece.centroid.x, piece.centroid.y, depth),
-          });
+    for (const region of SURFACE_REGIONS) {
+      region.pieces.forEach((piece, pieceIndex) => {
+        const shape = new THREE.Shape();
+        piece.points.forEach((pt, idx) => {
+          const sx = (pt.x - SURVEY_BOUNDS.centerX) * WORLD_SCALE;
+          const sy = (pt.y - SURVEY_BOUNDS.centerY) * WORLD_SCALE;
+          if (idx === 0) shape.moveTo(sx, sy);
+          else shape.lineTo(sx, sy);
         });
-      }
-    });
+        shape.closePath();
+
+        const depth = region.baseElevation;
+        const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+          steps: 1,
+          depth,
+          bevelEnabled: true,
+          bevelThickness: 0.022,
+          bevelSize: 0.018,
+          bevelSegments: 2,
+        });
+        extrudeGeo.rotateX(-Math.PI / 2);
+        extrudeGeo.computeVertexNormals();
+        slabDisposables.push(extrudeGeo);
+
+        const palette = initialDark ? region.colors.dark : region.colors.light;
+        const mat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(palette.fill),
+          map: textures.paperGrain,
+          roughnessMap: textures.paperRoughness,
+          roughness: region.category === 'mutual-road' ? 0.88 : 0.78,
+          metalness: region.category === 'inner-plot' ? 0.08 : 0.04,
+          transparent: true,
+          opacity: 1,
+        });
+        slabDisposables.push(mat);
+
+        const group = new THREE.Group();
+        const mesh = new THREE.Mesh(extrudeGeo, mat);
+        mesh.castShadow = !isSoftwareGl;
+        mesh.receiveShadow = true;
+        mesh.userData.regionId = region.id;
+        mesh.layers.enable(1);
+        group.add(mesh);
+
+        // Crisp ink perimeter outline on top face
+        const borderPts = piece.points.map((pt) =>
+          surveyToWorld(pt.x, pt.y, depth + 0.028),
+        );
+        const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+        slabDisposables.push(borderGeo);
+        const borderMat = new THREE.LineBasicMaterial({
+          color: new THREE.Color(palette.stroke),
+          transparent: true,
+          opacity: 0.9,
+        });
+        slabDisposables.push(borderMat);
+        const borderLine = new THREE.LineLoop(borderGeo, borderMat);
+        group.add(borderLine);
+
+        slabsGroup.add(group);
+        pickables.push(mesh);
+
+        slabs.push({
+          regionId: region.id,
+          pieceIndex,
+          group,
+          mesh,
+          material: mat,
+          borderLine,
+          borderMat,
+          baseDepth: depth,
+          currentLift: 0,
+          currentOpacity: 1,
+          centroidWorld: surveyToWorld(piece.centroid.x, piece.centroid.y, depth),
+        });
+      });
+    }
 
     // Outer Whole Land ABCD perimeter frame
     const abcdPts = ['A', 'B', 'C', 'D'].map((id) =>
@@ -448,19 +428,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     let renderDirty = false;
     let lastTime = performance.now();
 
-    const applyVersionVisibility = (ver: PlanVersion) => {
-      versionGroups.v1.visible = ver === 'v1';
-      versionGroups.v2.visible = ver === 'v2';
-      propsController.setPlanVersion(ver);
-    };
-
-    const setPlanVersion = (ver: PlanVersion) => {
-      applyVersionVisibility(ver);
-      requestRender();
-    };
-
-    // Apply initial visibility, theme, and relief scale
-    applyVersionVisibility(stateRef.current.planVersion);
+    // Apply initial theme and relief scale
     propsController.applyTheme(initialDark);
     propsController.setReliefScale(stateRef.current.reliefScale);
 
@@ -477,11 +445,9 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     const setCameraPreset = (
       preset: CameraPreset,
       regionId: string | null,
-      ver: PlanVersion,
       inspectorOpenNow: boolean,
     ) => {
       const desktopShiftX = window.innerWidth >= 1024 && inspectorOpenNow ? 2.3 : 0;
-      const plan = SURVEY_PLANS[ver];
 
       if (preset === 'plan') {
         _targetLookAt.set(desktopShiftX * 0.85, 0, 0.25);
@@ -489,8 +455,8 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
       } else if (preset === 'road') {
         _targetLookAt.set(desktopShiftX * 0.65, 0.2, 2.2);
         _targetCamPos.set(2.2 + desktopShiftX * 0.65, 6.2, 17.8);
-      } else if (preset === 'focus' && regionId && plan.regionById[regionId]) {
-        const r = plan.regionById[regionId];
+      } else if (preset === 'focus' && regionId && REGION_BY_ID[regionId]) {
+        const r = REGION_BY_ID[regionId];
         const fc = surveyToWorld(r.focusCenter.x, r.focusCenter.y, 0.3);
         _targetLookAt.set(fc.x + desktopShiftX * 0.45, 0.3, fc.z);
         _targetCamPos.set(fc.x - 4.2 + desktopShiftX * 0.45, 11.4, fc.z + 10.2);
@@ -527,12 +493,10 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
 
     const setReliefScale = (scale: number) => {
       propsController.setReliefScale(scale);
-      (['v1', 'v2'] as const).forEach((ver) => {
-        for (const entry of versionSlabs[ver]) {
-          entry.mesh.scale.y = scale;
-          entry.borderLine.position.y = entry.baseDepth * (scale - 1);
-        }
-      });
+      for (const entry of slabs) {
+        entry.mesh.scale.y = scale;
+        entry.borderLine.position.y = entry.baseDepth * (scale - 1);
+      }
       abcdLoop.position.y = (scale - 1) * 0.36;
       requestRender();
     };
@@ -542,17 +506,15 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
       const width = container.clientWidth || window.innerWidth;
       const height = container.clientHeight || window.innerHeight;
       const {
-        planVersion: ver,
         selectedRegionId: selId,
         reliefScale: rScale,
       } = stateRef.current;
-      const activeSlabs = versionSlabs[ver];
 
       // 1. Parcel labels
       for (const item of parcelLabelItemsRef.current) {
         const el = parcelLabelRefs.current[item.key];
         if (!el) continue;
-        const slab = activeSlabs.find(
+        const slab = slabs.find(
           (s) => s.regionId === item.regionId && s.pieceIndex === item.pieceIndex,
         );
         const lift = slab ? slab.currentLift : 0;
@@ -567,7 +529,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
         const y = ((-_projVec.y + 1) / 2) * height;
         el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
         const isDim = selId && selId !== 'whole-land' && selId !== item.regionId;
-        el.style.opacity = isDim ? '0.28' : item.locked && !selId ? '0.78' : '1';
+        el.style.opacity = isDim ? '0.28' : '1';
       }
 
       // 2. Road label along tilted AB
@@ -595,7 +557,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
 
       // 3. Vertex markers
       for (const pt of visibleVerticesRef.current) {
-        const el = vertexLabelRefs.current[`${ver}-${pt.id}`];
+        const el = vertexLabelRefs.current[pt.id];
         if (!el) continue;
         const elev = (['D', 'E', 'F', 'G'].includes(pt.id) ? 0.44 : 0.34) * rScale + 0.36;
         const wp = surveyToWorld(pt.x, pt.y, elev);
@@ -662,14 +624,11 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
 
       let needsAnotherFrame = false;
       const {
-        planVersion: ver,
         selectedRegionId: selId,
         hoveredRegionId: hovId,
         theme: currentTheme,
       } = stateRef.current;
       const dark = currentTheme === 'dark';
-      const plan = SURVEY_PLANS[ver];
-      const activeSlabs = versionSlabs[ver];
       _dimColor.set(dark ? '#222624' : '#ded6c7');
 
       // Smoothly damp camera transitions
@@ -697,8 +656,8 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
       const hasSpecificSelection = Boolean(selId && selId !== 'whole-land');
       const dampFactor = prefersReducedMotion ? 1 : 1 - Math.exp(-9.5 * dt);
 
-      for (const entry of activeSlabs) {
-        const region = plan.regionById[entry.regionId];
+      for (const entry of slabs) {
+        const region = REGION_BY_ID[entry.regionId];
         if (!region) continue;
         const pal = dark ? region.colors.dark : region.colors.light;
         const isSelected = selId === entry.regionId;
@@ -788,7 +747,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     controls.addEventListener('start', onControlsStart);
     controls.addEventListener('change', onControlsChange);
 
-    // Raycasting on layer 1 against active version's parcel slabs
+    // Raycasting on layer 1 against parcel slabs
     const raycaster = new THREE.Raycaster();
     raycaster.layers.set(1);
 
@@ -801,7 +760,6 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
       _pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       _pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(_pointerNdc, camera);
-      const pickables = versionPickables[stateRef.current.planVersion];
       const hits = raycaster.intersectObjects(pickables, false);
       if (hits.length > 0) {
         return (hits[0].object.userData.regionId as string) || null;
@@ -865,12 +823,11 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     sceneApiRef.current = {
       requestRender,
       applyTheme,
-      setPlanVersion,
       setCameraPreset,
       setReliefScale,
     };
 
-    setCameraPreset('isometric', null, stateRef.current.planVersion, stateRef.current.inspectorOpen);
+    setCameraPreset('isometric', null, stateRef.current.inspectorOpen);
     requestRender();
 
     return () => {
@@ -909,15 +866,10 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     sceneApiRef.current?.applyTheme(theme === 'dark');
   }, [theme]);
 
-  // React to V1/V2 version switches
-  useEffect(() => {
-    sceneApiRef.current?.setPlanVersion(planVersion);
-  }, [planVersion]);
-
   // React to selection / hover / unit changes
   useEffect(() => {
     sceneApiRef.current?.requestRender();
-  }, [selectedRegionId, hoveredRegionId, unit, planVersion]);
+  }, [selectedRegionId, hoveredRegionId, unit]);
 
   // React to relief scale changes
   useEffect(() => {
@@ -930,10 +882,9 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     sceneApiRef.current?.setCameraPreset(
       cameraPreset,
       selectedRegionId,
-      planVersion,
       inspectorOpen,
     );
-  }, [cameraPreset, cameraTrigger, selectedRegionId, planVersion, inspectorOpen]);
+  }, [cameraPreset, cameraTrigger, selectedRegionId, inspectorOpen]);
 
   return (
     <div className="relative h-full w-full overflow-hidden select-none">
@@ -977,9 +928,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
               className={`absolute top-0 left-0 whitespace-nowrap text-center transition-opacity duration-150 ${
                 isSelected
                   ? 'text-[#1f2421] dark:text-[#f8f3ea]'
-                  : item.locked
-                    ? 'text-[#55514b] dark:text-[#a2a9a4]'
-                    : 'text-[#2b2a26] dark:text-[#e6dfd2]'
+                  : 'text-[#2b2a26] dark:text-[#e6dfd2]'
               }`}
               style={{ opacity: 0 }}
             >
@@ -1004,9 +953,9 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
         {/* Survey Vertex Labels */}
         {visibleVertices.map((pt) => (
           <div
-            key={`${planVersion}-${pt.id}`}
+            key={pt.id}
             ref={(el) => {
-              vertexLabelRefs.current[`${planVersion}-${pt.id}`] = el;
+              vertexLabelRefs.current[pt.id] = el;
             }}
             className="font-mono-tabular absolute top-0 left-0 whitespace-nowrap rounded border border-[#c7bba6] bg-[#fcf9f2] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#1f2421] dark:border-[#3e4641] dark:bg-[#1d211f] dark:text-[#ede7dc]"
             style={{ opacity: 0 }}

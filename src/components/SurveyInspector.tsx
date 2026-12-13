@@ -1,21 +1,22 @@
 import React from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
+  COMPUTED_REGIONS,
   GIVEN_LENGTHS,
-  SURVEY_PLANS,
+  REGION_BY_ID,
+  SURVEY_PLAN,
+  TWO_BLOCK_SUMMARY,
   WHOLE_LAND_AREA_SQ_FT,
   WHOLE_LAND_AREA_SQ_KADI,
   formatCoord,
   formatLength,
   formatNumber,
-  type PlanVersion,
   type ThemeMode,
   type UnitMode,
 } from '../data/surveyMath';
 
 interface SurveyInspectorProps {
   open: boolean;
-  planVersion: PlanVersion;
   selectedRegionId: string | null;
   hoveredRegionId: string | null;
   unit: UnitMode;
@@ -27,7 +28,6 @@ interface SurveyInspectorProps {
 
 export const SurveyInspector: React.FC<SurveyInspectorProps> = ({
   open,
-  planVersion,
   selectedRegionId,
   hoveredRegionId,
   unit,
@@ -38,9 +38,8 @@ export const SurveyInspector: React.FC<SurveyInspectorProps> = ({
 }) => {
   if (!open) return null;
 
-  const activePlan = SURVEY_PLANS[planVersion];
-  const regions = activePlan.regions;
-  const selected = selectedRegionId ? activePlan.regionById[selectedRegionId] : null;
+  const regions = COMPUTED_REGIONS;
+  const selected = selectedRegionId ? REGION_BY_ID[selectedRegionId] : null;
   const dark = theme === 'dark';
 
   const cycleRegion = (dir: 1 | -1) => {
@@ -94,7 +93,7 @@ export const SurveyInspector: React.FC<SurveyInspectorProps> = ({
         ) : (
           <div className="min-w-0">
             <h2 className="font-display truncate text-base font-semibold tracking-tight">
-              {activePlan.title}
+              {SURVEY_PLAN.title}
             </h2>
             <p className="truncate text-xs text-[#5d625c] dark:text-[#9fa69e]">
               1.5 kadi = 1 ft · 1 sq ft = 2.25 sq kadi
@@ -136,9 +135,9 @@ export const SurveyInspector: React.FC<SurveyInspectorProps> = ({
               </div>
             </div>
 
-            {/* Active Version Summary Note */}
+            {/* Survey Summary Note */}
             <p className="text-xs leading-relaxed text-[#5d625c] dark:text-[#9fa69e]">
-              {activePlan.summary}
+              {SURVEY_PLAN.summary}
             </p>
 
             {/* Two-Rectangle Summary (EHBA & EHCD) */}
@@ -152,7 +151,7 @@ export const SurveyInspector: React.FC<SurveyInspectorProps> = ({
                 </span>
               </div>
               <div className="divide-y divide-[#e6decb] rounded-lg border border-[#ddd3c1] bg-[#fcf9f2] dark:divide-[#29302c] dark:border-[#2f3632] dark:bg-[#191d1b]">
-                {activePlan.twoBlockSummary.map((blk) => (
+                {TWO_BLOCK_SUMMARY.map((blk) => (
                   <div
                     key={blk.id}
                     className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
@@ -225,13 +224,7 @@ export const SurveyInspector: React.FC<SurveyInspectorProps> = ({
                             }}
                           />
                           <div className="min-w-0">
-                            <div
-                              className={`truncate text-[13px] font-semibold ${
-                                region.lockedInVersion
-                                  ? 'text-[#5d625c] dark:text-[#9fa69e]'
-                                  : 'text-[#1f2421] dark:text-[#ede7dc]'
-                              }`}
-                            >
+                            <div className="truncate text-[13px] font-semibold text-[#1f2421] dark:text-[#ede7dc]">
                               {region.name}
                             </div>
                             <div className="text-[11px] text-[#5d625c] dark:text-[#9fa69e]">
@@ -360,7 +353,7 @@ export const SurveyInspector: React.FC<SurveyInspectorProps> = ({
                       : selected.colors.light.stroke,
                   }}
                 />
-                <span>{activePlan.badge}</span>
+                <span>{SURVEY_PLAN.badge}</span>
                 <span aria-hidden="true">·</span>
                 <span>{selected.shareLabel}</span>
                 <span aria-hidden="true">·</span>

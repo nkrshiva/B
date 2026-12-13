@@ -1,6 +1,5 @@
 export type UnitMode = 'kadi' | 'feet';
 export type ThemeMode = 'light' | 'dark';
-export type PlanVersion = 'v1' | 'v2';
 export type RegionCategory = 'partition' | 'inner-plot' | 'mutual-road' | 'boundary';
 export type BlockZone = 'EHBA' | 'EHCD' | 'ALL';
 
@@ -40,7 +39,6 @@ export interface ComputedRegion {
   shareLabel: string;
   subtitle: string;
   category: RegionCategory;
-  lockedInVersion: boolean;
   pieces: ComputedPiece[];
   areaSqKadi: number;
   areaSqFt: number;
@@ -78,7 +76,6 @@ export interface ZoneSummary {
 }
 
 export interface SurveyPlanData {
-  version: PlanVersion;
   badge: string;
   title: string;
   summary: string;
@@ -125,10 +122,6 @@ const X_F = 108.0; // EF = 108
 const QUAD_A = X_J * Y_A;
 const QUAD_B = (X_B + X_J) * (Y_IJ - Y_A);
 const QUAD_TOTAL = QUAD_A + QUAD_B;
-const ABJI_AREA_SQ_KADI = QUAD_TOTAL / 2;
-
-// Upper inner zone FHCG area (parallel horizontal GC & FH, height 134)
-const FHCG_AREA_SQ_KADI = (((X_C - X_G) + (X_H - X_F)) / 2) * (Y_TOP - Y_EH);
 
 function solveEqualAreaRoadT(fraction: number): number {
   const target = fraction * QUAD_TOTAL;
@@ -153,7 +146,7 @@ function makeBasePrimaryPoints(): Record<string, Point2D> {
   };
 }
 
-function buildVersionPoints(
+function buildSurveyPoints(
   roadFractions: readonly [number, number, number, number, number],
   innerFractions: readonly [number, number, number, number, number],
 ): Record<string, Point2D> {
@@ -197,41 +190,10 @@ function buildVersionPoints(
 }
 
 // ============================================================================
-// V1 CUTS (LOCKED): 4 equal shares (Sonu..Awadhesh) + Binod (½) + Sold Out (1½)
+// V1 CUTS: 4 equal shares (Sonu..Awadhesh) + Binod (½) + Sold Out (1½)
 // ============================================================================
 const V1_CUT_FRACTIONS = [2 / 12, 4 / 12, 6 / 12, 8 / 12, 9 / 12] as const;
-const V1_POINTS = buildVersionPoints(V1_CUT_FRACTIONS, V1_CUT_FRACTIONS);
-
-// ============================================================================
-// V2 CUTS (60% ROAD-SWAP PLAN):
-// - Base 1-share areas:
-//     baseRoad  = ABJI / 6  (4,873.64 sq kadi = 2,166.06 sq ft)
-//     baseInner = FHCG / 6  (2,282.68 sq kadi = 1,014.53 sq ft)
-// - Swap bonus = 60% of baseInner (1,369.61 sq kadi = 608.72 sq ft):
-//     Sonu (road only):      baseRoad + 0.60 * baseInner = 2,774.78 sq ft
-//     Naveen (road only):    baseRoad + 0.60 * baseInner = 2,774.78 sq ft
-//     Ravi (road portion):   baseRoad - 0.60 * baseInner = 1,557.35 sq ft
-//     Awadhesh (road):       baseRoad - 0.60 * baseInner = 1,557.35 sq ft
-//     Binod (locked):        0.5 * baseRoad (N = 8/12 -> O = 9/12 UNCHANGED)
-//     Sold Out (locked):     1.5 * baseRoad (O = 9/12 -> B = 12/12 UNCHANGED)
-// - Inner EHCD active zone (G..S = 8/12 of FHCG) split into 2 equal halves at Q = 4/12:
-//     Ravi (left half):      G-Q-Q'-F = 2 * baseInner = 2,029.06 sq ft
-//     Awadhesh (right half): Q-S-S'-Q' = 2 * baseInner = 2,029.06 sq ft
-//     Binod & Sold Out:      S-T-T'-S' & T-C-H-T' UNCHANGED
-// ============================================================================
-const BASE_ROAD_KADI = ABJI_AREA_SQ_KADI / 6;
-const BASE_INNER_KADI = FHCG_AREA_SQ_KADI / 6;
-const SWAP_BONUS_KADI = 0.6 * BASE_INNER_KADI;
-
-const V2_ROAD_FRACTIONS = [
-  (BASE_ROAD_KADI + SWAP_BONUS_KADI) / ABJI_AREA_SQ_KADI, // K: end of Sonu
-  (2 * (BASE_ROAD_KADI + SWAP_BONUS_KADI)) / ABJI_AREA_SQ_KADI, // L: end of Naveen
-  (3 * BASE_ROAD_KADI + SWAP_BONUS_KADI) / ABJI_AREA_SQ_KADI, // M: end of Ravi
-  8 / 12, // N: end of Awadhesh (locked at exact V1 boundary!)
-  9 / 12, // O: end of Binod (locked at exact V1 boundary!)
-] as const;
-
-const V2_POINTS = buildVersionPoints(V2_ROAD_FRACTIONS, V1_CUT_FRACTIONS);
+const V1_POINTS = buildSurveyPoints(V1_CUT_FRACTIONS, V1_CUT_FRACTIONS);
 
 export const SURVEY_BOUNDS = {
   minX: 0,
@@ -380,13 +342,12 @@ interface RawRegionDef {
   shareLabel: string;
   subtitle: string;
   category: RegionCategory;
-  lockedInVersion?: boolean;
   pieces: { label: string; zone: BlockZone; vertices: string[] }[];
   colors: ComputedRegion['colors'];
   baseElevation: number;
 }
 
-// Whole Land & Two-Block constants (identical across V1 & V2)
+// Whole Land & Two-Block constants
 const wholeLandPoints = ['A', 'B', 'C', 'D'].map((id) => V1_POINTS[id]);
 export const WHOLE_LAND_AREA_SQ_KADI = computePolygonArea(wholeLandPoints);
 export const WHOLE_LAND_AREA_SQ_FT = sqKadiToSqFt(WHOLE_LAND_AREA_SQ_KADI);
@@ -541,153 +502,7 @@ const V1_RAW_REGIONS: RawRegionDef[] = [
   },
 ];
 
-// Unified muted archival stone color for untouched/locked plots in V2 (DEFG, Binod, Sold Out)
-const V2_LOCKED_COLORS: ComputedRegion['colors'] = {
-  light: { fill: '#CFCAC0', stroke: '#7C766C', accent: '#6B645A' },
-  dark: { fill: '#353A38', stroke: '#7A837F', accent: '#9BA49F' },
-};
-
-const V2_RAW_REGIONS: RawRegionDef[] = [
-  {
-    id: 'part-1',
-    shortName: 'Sonu',
-    name: 'Sonu',
-    shareLabel: 'Road Only · +60% Swap',
-    subtitle: 'Expanded road slice AKK′I (+608.72 sq ft) · 0 in EHCD',
-    category: 'partition',
-    pieces: [
-      { label: 'Rectangle EHBA (A–K–K′–I)', zone: 'EHBA', vertices: ['A', 'K', "K'", 'I'] },
-    ],
-    colors: {
-      light: { fill: '#E8D2A8', stroke: '#8E622B', accent: '#A86D24' },
-      dark: { fill: '#614D32', stroke: '#E0B26E', accent: '#EBB972' },
-    },
-    baseElevation: 0.38,
-  },
-  {
-    id: 'part-2',
-    shortName: 'Naveen',
-    name: 'Naveen',
-    shareLabel: 'Road Only · +60% Swap',
-    subtitle: 'Expanded road slice KLL′K′ (+608.72 sq ft) · 0 in EHCD',
-    category: 'partition',
-    pieces: [
-      { label: 'Rectangle EHBA (K–L–L′–K′)', zone: 'EHBA', vertices: ['K', 'L', "L'", "K'"] },
-    ],
-    colors: {
-      light: { fill: '#DFC59A', stroke: '#82592B', accent: '#9B6528' },
-      dark: { fill: '#55442E', stroke: '#D4A567', accent: '#E3B06D' },
-    },
-    baseElevation: 0.35,
-  },
-  {
-    id: 'part-3',
-    shortName: 'Ravi',
-    name: 'Ravi',
-    shareLabel: 'Road + Left EHCD Half',
-    subtitle: 'EHBA (LMM′L′, −608.72 sq ft) + Left EHCD (GQQ′F, 2× inner)',
-    category: 'partition',
-    pieces: [
-      { label: 'Rectangle EHBA (L–M–M′–L′)', zone: 'EHBA', vertices: ['L', 'M', "M'", "L'"] },
-      { label: 'Rectangle EHCD Left Half (G–Q–Q′–F)', zone: 'EHCD', vertices: ['G', 'Q', "Q'", 'F'] },
-    ],
-    colors: {
-      light: { fill: '#DFBFA1', stroke: '#8D5236', accent: '#A85834' },
-      dark: { fill: '#5D4235', stroke: '#DF9B78', accent: '#ECAA87' },
-    },
-    baseElevation: 0.37,
-  },
-  {
-    id: 'part-4',
-    shortName: 'Awadhesh',
-    name: 'Awadhesh',
-    shareLabel: 'Road + Right EHCD Half',
-    subtitle: 'EHBA (MNN′M′, −608.72 sq ft) + Right EHCD (QSS′Q′, 2× inner)',
-    category: 'partition',
-    pieces: [
-      { label: 'Rectangle EHBA (M–N–N′–M′)', zone: 'EHBA', vertices: ['M', 'N', "N'", "M'"] },
-      { label: 'Rectangle EHCD Right Half (Q–S–S′–Q′)', zone: 'EHCD', vertices: ['Q', 'S', "S'", "Q'"] },
-    ],
-    colors: {
-      light: { fill: '#B5C9C6', stroke: '#3B6662', accent: '#2E6B66' },
-      dark: { fill: '#334C4A', stroke: '#82B9B4', accent: '#91CCC6' },
-    },
-    baseElevation: 0.34,
-  },
-  {
-    id: 'part-5',
-    shortName: 'Binod',
-    name: 'Binod',
-    shareLabel: 'Locked · ½ Share',
-    subtitle: 'Unchanged from V1 — EHBA (NOO′N′) + EHCD (STT′S′)',
-    category: 'partition',
-    lockedInVersion: true,
-    pieces: [
-      { label: 'Rectangle EHBA (N–O–O′–N′)', zone: 'EHBA', vertices: ['N', 'O', "O'", "N'"] },
-      { label: 'Rectangle EHCD (S–T–T′–S′)', zone: 'EHCD', vertices: ['S', 'T', "T'", "S'"] },
-    ],
-    colors: V2_LOCKED_COLORS,
-    baseElevation: 0.25,
-  },
-  {
-    id: 'part-6',
-    shortName: 'Sold Out',
-    name: 'Sold Out',
-    shareLabel: 'Locked · 1½ Shares',
-    subtitle: 'Unchanged from V1 — EHBA (OBJO′) + EHCD (TCHT′)',
-    category: 'partition',
-    lockedInVersion: true,
-    pieces: [
-      { label: 'Rectangle EHBA (O–B–J–O′)', zone: 'EHBA', vertices: ['O', 'B', 'J', "O'"] },
-      { label: 'Rectangle EHCD (T–C–H–T′)', zone: 'EHCD', vertices: ['T', 'C', 'H', "T'"] },
-    ],
-    colors: V2_LOCKED_COLORS,
-    baseElevation: 0.25,
-  },
-  {
-    id: 'plot-defg',
-    shortName: 'DEFG',
-    name: 'Plot DEFG',
-    shareLabel: 'Locked · in EHCD',
-    subtitle: 'Unchanged from V1 — Inner plot D–G–F–E',
-    category: 'inner-plot',
-    lockedInVersion: true,
-    pieces: [{ label: 'Rectangle EHCD (D–G–F–E)', zone: 'EHCD', vertices: ['D', 'G', 'F', 'E'] }],
-    colors: V2_LOCKED_COLORS,
-    baseElevation: 0.25,
-  },
-  {
-    id: 'mutual-road',
-    shortName: 'Road 2',
-    name: 'Mutual Road for all to access the land 2',
-    shareLabel: 'Shared Access · in EHBA',
-    subtitle: 'Horizontal 7.5 kadi green corridor inside EHBA (E–H–J–I)',
-    category: 'mutual-road',
-    pieces: [{ label: 'Rectangle EHBA (E–H–J–I)', zone: 'EHBA', vertices: ['E', 'H', 'J', 'I'] }],
-    colors: {
-      light: { fill: '#9CC0A7', stroke: '#2E6345', accent: '#2D6E49' },
-      dark: { fill: '#2B513B', stroke: '#78BD93', accent: '#85CFA2' },
-    },
-    baseElevation: 0.18,
-  },
-  {
-    id: 'whole-land',
-    shortName: 'ABCD',
-    name: 'Whole Land (ABCD)',
-    shareLabel: '100% Perimeter',
-    subtitle: 'Rectangle EHCD + Tilted-road Rectangle EHBA',
-    category: 'boundary',
-    pieces: [{ label: 'Outer Perimeter (A–B–C–D)', zone: 'ALL', vertices: ['A', 'B', 'C', 'D'] }],
-    colors: {
-      light: { fill: '#EFE7D8', stroke: '#2E2A24', accent: '#9A632C' },
-      dark: { fill: '#282C2A', stroke: '#DDD3C2', accent: '#D49B54' },
-    },
-    baseElevation: 0.14,
-  },
-];
-
 function compilePlan(
-  version: PlanVersion,
   badge: string,
   title: string,
   summary: string,
@@ -736,7 +551,6 @@ function compilePlan(
       shareLabel: def.shareLabel,
       subtitle: def.subtitle,
       category: def.category,
-      lockedInVersion: Boolean(def.lockedInVersion),
       pieces,
       areaSqKadi,
       areaSqFt,
@@ -757,10 +571,7 @@ function compilePlan(
     {
       id: 'block-ehba',
       name: 'Rectangle EHBA (Road Side)',
-      description:
-        version === 'v1'
-          ? 'Tilted road AB · Mutual Road + 6 shares (Sonu → Sold Out)'
-          : 'Tilted road AB · Expanded Sonu & Naveen (+608.7 sq ft each)',
+      description: 'Tilted road AB · Mutual Road + 6 shares (Sonu → Sold Out)',
       areaSqKadi: EHBA_AREA_KADI,
       areaSqFt: sqKadiToSqFt(EHBA_AREA_KADI),
       percentOfWhole: (EHBA_AREA_KADI / WHOLE_LAND_AREA_SQ_KADI) * 100,
@@ -768,10 +579,7 @@ function compilePlan(
     {
       id: 'block-ehcd',
       name: 'Rectangle EHCD (Inner Side)',
-      description:
-        version === 'v1'
-          ? 'Straight north DC · Plot DEFG + 6 shares (Sonu → Sold Out)'
-          : 'Straight north DC · 2 active halves (Ravi left, Awadhesh right)',
+      description: 'Straight north DC · Plot DEFG + 6 shares (Sonu → Sold Out)',
       areaSqKadi: EHCD_AREA_KADI,
       areaSqFt: sqKadiToSqFt(EHCD_AREA_KADI),
       percentOfWhole: (EHCD_AREA_KADI / WHOLE_LAND_AREA_SQ_KADI) * 100,
@@ -779,7 +587,6 @@ function compilePlan(
   ];
 
   return {
-    version,
     badge,
     title,
     summary,
@@ -791,28 +598,16 @@ function compilePlan(
   };
 }
 
-export const SURVEY_PLANS: Record<PlanVersion, SurveyPlanData> = {
-  v1: compilePlan(
-    'v1',
-    'V1 · Locked',
-    'V1 — Equal-Area Split (Locked)',
-    '4 equal shares (Sonu, Naveen, Ravi, Awadhesh) + Binod (½) + Sold Out (1½)',
-    V1_POINTS,
-    V1_RAW_REGIONS,
-  ),
-  v2: compilePlan(
-    'v2',
-    'V2 · Road Swap',
-    'V2 — 60% Road-Swap Plan',
-    'Sonu & Naveen road-only (+608.72 sq ft); Ravi & Awadhesh split EHCD; DEFG, Binod & Sold Out locked',
-    V2_POINTS,
-    V2_RAW_REGIONS,
-  ),
-};
+export const SURVEY_PLAN: SurveyPlanData = compilePlan(
+  'V1 · Equal-Area Split',
+  'V1 — Equal-Area Split',
+  '4 equal shares (Sonu, Naveen, Ravi, Awadhesh) + Binod (½) + Sold Out (1½)',
+  V1_POINTS,
+  V1_RAW_REGIONS,
+);
 
-// Default V1 aliases for structural props & backward compatibility
-export const SURVEY_POINTS = SURVEY_PLANS.v1.points;
-export const COMPUTED_REGIONS = SURVEY_PLANS.v1.regions;
-export const REGION_BY_ID = SURVEY_PLANS.v1.regionById;
-export const SURFACE_REGIONS = SURVEY_PLANS.v1.surfaceRegions;
-export const TWO_BLOCK_SUMMARY = SURVEY_PLANS.v1.twoBlockSummary;
+export const SURVEY_POINTS = SURVEY_PLAN.points;
+export const COMPUTED_REGIONS = SURVEY_PLAN.regions;
+export const REGION_BY_ID = SURVEY_PLAN.regionById;
+export const SURFACE_REGIONS = SURVEY_PLAN.surfaceRegions;
+export const TWO_BLOCK_SUMMARY = SURVEY_PLAN.twoBlockSummary;

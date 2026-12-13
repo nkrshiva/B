@@ -3,8 +3,8 @@ import { Download, Moon, PanelRightClose, PanelRightOpen, Sun } from 'lucide-rea
 import { ControlDock } from './components/ControlDock';
 import { SurveyInspector } from './components/SurveyInspector';
 import {
-  SURVEY_PLANS,
-  type PlanVersion,
+  COMPUTED_REGIONS,
+  SURVEY_PLAN,
   type ThemeMode,
   type UnitMode,
 } from './data/surveyMath';
@@ -15,7 +15,6 @@ const isDesktopViewport = () =>
   typeof window !== 'undefined' && window.innerWidth >= 1024;
 
 export default function App() {
-  const [planVersion, setPlanVersion] = useState<PlanVersion>('v2');
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
   const [unit, setUnit] = useState<UnitMode>('kadi');
@@ -50,14 +49,14 @@ export default function App() {
   }, []);
 
   const handleExportHtml = useCallback(() => {
-    downloadStandaloneSurveyHtml(planVersion);
-    setExportNotice('Standalone HTML survey map (V1 & V2) downloaded.');
+    downloadStandaloneSurveyHtml();
+    setExportNotice('Standalone HTML survey map (V1) downloaded.');
     window.setTimeout(() => {
       setExportNotice((curr) =>
-        curr === 'Standalone HTML survey map (V1 & V2) downloaded.' ? null : curr,
+        curr === 'Standalone HTML survey map (V1) downloaded.' ? null : curr,
       );
     }, 3200);
-  }, [planVersion]);
+  }, []);
 
   // Global keyboard accessibility shortcuts
   useEffect(() => {
@@ -72,12 +71,8 @@ export default function App() {
         return;
       }
 
-      const activeRegions = SURVEY_PLANS[planVersion].regions;
-
       if (e.key === 'Escape') {
         setSelectedRegionId(null);
-      } else if (e.key === 'v' || e.key === 'V') {
-        setPlanVersion((prev) => (prev === 'v1' ? 'v2' : 'v1'));
       } else if (e.key === 'u' || e.key === 'U') {
         setUnit((prev) => (prev === 'kadi' ? 'feet' : 'kadi'));
       } else if (e.key === 't' || e.key === 'T') {
@@ -87,16 +82,16 @@ export default function App() {
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault();
         setSelectedRegionId((curr) => {
-          const idx = activeRegions.findIndex((r) => r.id === curr);
-          return activeRegions[(idx + 1) % activeRegions.length].id;
+          const idx = COMPUTED_REGIONS.findIndex((r) => r.id === curr);
+          return COMPUTED_REGIONS[(idx + 1) % COMPUTED_REGIONS.length].id;
         });
         if (isDesktopViewport()) setInspectorOpen(true);
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault();
         setSelectedRegionId((curr) => {
-          const idx = activeRegions.findIndex((r) => r.id === curr);
-          const next = idx <= 0 ? activeRegions.length - 1 : idx - 1;
-          return activeRegions[next].id;
+          const idx = COMPUTED_REGIONS.findIndex((r) => r.id === curr);
+          const next = idx <= 0 ? COMPUTED_REGIONS.length - 1 : idx - 1;
+          return COMPUTED_REGIONS[next].id;
         });
         if (isDesktopViewport()) setInspectorOpen(true);
       } else if (e.key >= '1' && e.key <= '6') {
@@ -108,16 +103,13 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [planVersion]);
-
-  const activePlan = SURVEY_PLANS[planVersion];
+  }, []);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#f5efe4] text-[#1f2421] supports-[height:100dvh]:h-dvh dark:bg-[#141716] dark:text-[#ede7dc]">
       {/* Full-Bleed 3D Cadastral Survey Canvas */}
       <main className="h-full w-full">
         <SurveyScene3D
-          planVersion={planVersion}
           selectedRegionId={selectedRegionId}
           hoveredRegionId={hoveredRegionId}
           unit={unit}
@@ -133,41 +125,11 @@ export default function App() {
 
       {/* Clean Minimal Top Bar (Solid archival surface, no backdrop-filter over WebGL) */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex flex-wrap items-center justify-between gap-1.5 px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
-        {/* Top-Left V1 / V2 Switcher + Survey Title */}
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-[#ddd3c1] bg-[#fcf9f2] p-1 pr-2.5 shadow-sm sm:gap-2.5 sm:p-1.5 sm:pr-3.5 dark:border-[#2f3632] dark:bg-[#1d211f]">
-          <div
-            role="group"
-            aria-label="Partition plan version"
-            className="flex items-center rounded-lg border border-[#e5dccb] bg-[#f5efe4] p-0.5 dark:border-[#2c332f] dark:bg-[#141716]"
-          >
-            <button
-              type="button"
-              onClick={() => setPlanVersion('v1')}
-              aria-pressed={planVersion === 'v1'}
-              title="V1 — Locked equal-area split (Press V to switch)"
-              className={`min-h-[30px] rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#9a632c] sm:min-h-[34px] sm:px-3 ${
-                planVersion === 'v1'
-                  ? 'bg-[#9a632c] text-[#fcf9f2] shadow-xs dark:bg-[#d49b54] dark:text-[#141716]'
-                  : 'text-[#5d625c] hover:text-[#1f2421] dark:text-[#9fa69e] dark:hover:text-[#ede7dc]'
-              }`}
-            >
-              V1
-            </button>
-            <button
-              type="button"
-              onClick={() => setPlanVersion('v2')}
-              aria-pressed={planVersion === 'v2'}
-              title="V2 — 60% road-swap plan (Press V to switch)"
-              className={`min-h-[30px] rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#9a632c] sm:min-h-[34px] sm:px-3 ${
-                planVersion === 'v2'
-                  ? 'bg-[#9a632c] text-[#fcf9f2] shadow-xs dark:bg-[#d49b54] dark:text-[#141716]'
-                  : 'text-[#5d625c] hover:text-[#1f2421] dark:text-[#9fa69e] dark:hover:text-[#ede7dc]'
-              }`}
-            >
-              V2
-            </button>
-          </div>
-
+        {/* Top-Left V1 Survey Title */}
+        <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-[#ddd3c1] bg-[#fcf9f2] px-2.5 py-1.5 shadow-sm sm:gap-2.5 sm:px-3.5 dark:border-[#2f3632] dark:bg-[#1d211f]">
+          <span className="rounded-md bg-[#9a632c] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#fcf9f2] dark:bg-[#d49b54] dark:text-[#141716]">
+            V1
+          </span>
           <h1 className="font-display text-xs font-semibold tracking-tight whitespace-nowrap sm:text-base">
             Plot ABCD
           </h1>
@@ -176,7 +138,7 @@ export default function App() {
             className="hidden h-3.5 w-px bg-[#ddd3c1] md:inline-block dark:bg-[#2f3632]"
           />
           <span className="hidden text-xs whitespace-nowrap text-[#5d625c] md:inline-block dark:text-[#9fa69e]">
-            {activePlan.badge}
+            {SURVEY_PLAN.badge}
           </span>
         </div>
 
@@ -233,7 +195,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleExportHtml}
-            title="Download self-contained zero-dependency HTML survey map (includes V1 & V2)"
+            title="Download self-contained zero-dependency HTML survey map (V1)"
             className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#9a632c] px-2 py-1 text-xs font-medium whitespace-nowrap text-[#fcf9f2] transition-colors hover:bg-[#825122] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a632c] sm:min-h-[36px] sm:px-3 sm:py-1.5 dark:bg-[#d49b54] dark:text-[#141716] dark:hover:bg-[#e1ab66]"
           >
             <Download className="h-3.5 w-3.5" />
@@ -279,7 +241,6 @@ export default function App() {
       {/* Collapsible Survey Details Inspector */}
       <SurveyInspector
         open={inspectorOpen}
-        planVersion={planVersion}
         selectedRegionId={selectedRegionId}
         hoveredRegionId={hoveredRegionId}
         unit={unit}
@@ -291,7 +252,6 @@ export default function App() {
 
       {/* Collapsible Centered Bottom Control Dock */}
       <ControlDock
-        planVersion={planVersion}
         selectedRegionId={selectedRegionId}
         unit={unit}
         theme={theme}

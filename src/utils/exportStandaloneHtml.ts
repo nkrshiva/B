@@ -1,42 +1,34 @@
-import { GIVEN_LENGTHS, SURVEY_PLANS, type PlanVersion } from '../data/surveyMath';
+import { GIVEN_LENGTHS, SURVEY_PLAN } from '../data/surveyMath';
 
 /**
  * Generates a completely self-contained, zero-dependency, responsive HTML file
- * featuring both V1 (Locked) and V2 (60% Road-Swap) interactive 2D archival SVG
- * land survey maps, separate EHBA/EHCD details panel, Light/Dark mode, Kadi/Feet
- * toggle, keyboard accessibility, and live coordinate-derived math.
+ * featuring the V1 interactive 2D archival SVG land survey map, separate
+ * EHBA/EHCD details panel, Light/Dark mode, Kadi/Feet toggle, keyboard
+ * accessibility, and live coordinate-derived math.
  */
-export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): string {
-  const serializePlan = (ver: PlanVersion) => {
-    const plan = SURVEY_PLANS[ver];
-    return {
-      version: plan.version,
-      badge: plan.badge,
-      title: plan.title,
-      summary: plan.summary,
-      points: plan.points,
-      regions: plan.regions.map((r) => ({
-        id: r.id,
-        name: r.name,
-        shortName: r.shortName,
-        shareLabel: r.shareLabel,
-        sub: r.subtitle,
-        category: r.category,
-        lockedInVersion: r.lockedInVersion,
-        colors: r.colors,
-        pieces: r.pieces.map((p) => ({
-          label: p.label,
-          zone: p.zone,
-          v: p.vertexIds,
-        })),
+export function buildStandaloneSurveyHtml(): string {
+  const rawPlan = {
+    badge: SURVEY_PLAN.badge,
+    title: SURVEY_PLAN.title,
+    summary: SURVEY_PLAN.summary,
+    points: SURVEY_PLAN.points,
+    regions: SURVEY_PLAN.regions.map((r) => ({
+      id: r.id,
+      name: r.name,
+      shortName: r.shortName,
+      shareLabel: r.shareLabel,
+      sub: r.subtitle,
+      category: r.category,
+      colors: r.colors,
+      pieces: r.pieces.map((p) => ({
+        label: p.label,
+        zone: p.zone,
+        v: p.vertexIds,
       })),
-    };
+    })),
   };
 
-  const plansJson = JSON.stringify({
-    v1: serializePlan('v1'),
-    v2: serializePlan('v2'),
-  });
+  const planJson = JSON.stringify(rawPlan);
   const givenJson = JSON.stringify(GIVEN_LENGTHS);
 
   return `<!DOCTYPE html>
@@ -44,7 +36,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Land Survey Map — Plot ABCD (V1 &amp; V2)</title>
+  <title>Land Survey Map — Plot ABCD (V1)</title>
   <style>
     :root {
       --bg: #f5efe4;
@@ -112,8 +104,11 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
       background: var(--surface); color: var(--ink); font-weight: 600;
       box-shadow: 0 1px 2px rgba(0,0,0,0.08);
     }
-    .seg-version button.active {
-      background: var(--accent); color: var(--accent-ink); font-weight: 600;
+    .badge-v1 {
+      display: inline-flex; align-items: center;
+      padding: 4px 8px; border-radius: 6px;
+      background: var(--accent); color: var(--accent-ink);
+      font-size: 0.74rem; font-weight: 600; letter-spacing: 0.02em;
     }
     .btn-outline {
       border: 1px solid var(--border); background: var(--surface);
@@ -177,10 +172,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
   <div class="app">
     <header>
       <div class="brand">
-        <div class="seg seg-version" role="group" aria-label="Partition plan version">
-          <button id="btnV1" class="${initialVersion === 'v1' ? 'active' : ''}" type="button">V1</button>
-          <button id="btnV2" class="${initialVersion === 'v2' ? 'active' : ''}" type="button">V2</button>
-        </div>
+        <span class="badge-v1">V1</span>
         <h1 class="title">Plot ABCD</h1>
         <span id="planNote" class="plan-note"></span>
       </div>
@@ -196,7 +188,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
     <main>
       <section class="map-stage" aria-label="Interactive land survey map">
         <svg id="surveySvg" class="survey-svg" viewBox="-42 -42 296 385" role="img" aria-label="Cadastral survey map of plot ABCD"></svg>
-        <p class="hint">Click any parcel or use Arrow keys to inspect. Press V to switch V1 / V2, Esc for overview.</p>
+        <p class="hint">Click any parcel or use Arrow keys to inspect. Press Esc for overview.</p>
       </section>
       <aside id="detailsPanel" aria-live="polite"></aside>
     </main>
@@ -205,7 +197,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
     (function() {
       const KADI_PER_FT = 1.5;
       const SQ_KADI_PER_SQ_FT = 2.25;
-      const RAW_PLANS = ${plansJson};
+      const RAW_PLAN = ${planJson};
       const GIVEN = ${givenJson};
 
       function shoelace(pts) {
@@ -224,7 +216,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
         };
       }
 
-      function compileVersion(raw) {
+      function compilePlan(raw) {
         const POINTS = raw.points;
         const wholeAreaK = shoelace(['A','B','C','D'].map(id => POINTS[id]));
         const ehbaTotalK = shoelace(['E','H','B','A'].map(id => POINTS[id]));
@@ -265,12 +257,9 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
         };
       }
 
-      const PLANS = {
-        v1: compileVersion(RAW_PLANS.v1),
-        v2: compileVersion(RAW_PLANS.v2)
-      };
+      const PLAN = compilePlan(RAW_PLAN);
 
-      let state = { version: '${initialVersion}', selected: null, unit: 'kadi', theme: 'dark' };
+      let state = { selected: null, unit: 'kadi', theme: 'dark' };
       const svg = document.getElementById('surveySvg');
       const panel = document.getElementById('detailsPanel');
       const planNote = document.getElementById('planNote');
@@ -279,7 +268,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
       const sx = x => x;
       const sy = y => 300 - y;
 
-      function getPlan() { return PLANS[state.version]; }
+      function getPlan() { return PLAN; }
 
       function fmtLen(k) {
         return state.unit === 'kadi' ? k.toFixed(2) + ' kadi' : (k / KADI_PER_FT).toFixed(2) + ' ft';
@@ -349,7 +338,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
             const lbl = r.id === 'mutual-road' ? 'Mutual Road (EHJI)' : r.name;
             g.appendChild(el('text', {
               x: sx(p.c.x), y: sy(p.c.y) + 2.5, 'text-anchor': 'middle',
-              fill: r.lockedInVersion ? 'var(--ink-muted)' : 'var(--ink)',
+              fill: 'var(--ink)',
               'font-size': r.id === 'mutual-road' ? 6.5 : r.id === 'part-5' ? 6.4 : 7.5,
               'font-weight': 600,
               'pointer-events': 'none'
@@ -428,7 +417,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
                   <span style="display:flex;align-items:center;gap:8px;min-width:0;">
                     <span class="swatch" style="background:\${r.id === 'whole-land' ? 'var(--surface-alt)' : col.fill};border-color:\${col.stroke}"></span>
                     <span style="min-width:0;">
-                      <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:\${r.lockedInVersion ? 'var(--ink-muted)' : 'var(--ink)'}">\${r.name}</span>
+                      <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--ink)">\${r.name}</span>
                       <span style="display:block;font-size:0.7rem;color:var(--ink-muted);">\${r.shareLabel}</span>
                     </span>
                   </span>
@@ -514,17 +503,7 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
         renderPanel();
       }
 
-      function setVersion(ver) {
-        state.version = ver;
-        document.getElementById('btnV1').classList.toggle('active', ver === 'v1');
-        document.getElementById('btnV2').classList.toggle('active', ver === 'v2');
-        renderMap();
-        renderPanel();
-      }
-
       svg.addEventListener('click', () => { if (state.selected) selectRegion(null); });
-      document.getElementById('btnV1').addEventListener('click', () => setVersion('v1'));
-      document.getElementById('btnV2').addEventListener('click', () => setVersion('v2'));
       document.getElementById('btnWhole').addEventListener('click', () => selectRegion(state.selected === 'whole-land' ? null : 'whole-land'));
       document.getElementById('btnKadi').addEventListener('click', () => {
         state.unit = 'kadi';
@@ -547,7 +526,6 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
       window.addEventListener('keydown', (e) => {
         const REGIONS = getPlan().REGIONS;
         if (e.key === 'Escape') { selectRegion(null); return; }
-        if (e.key === 'v' || e.key === 'V') { setVersion(state.version === 'v1' ? 'v2' : 'v1'); return; }
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
           const idx = REGIONS.findIndex(r => r.id === state.selected);
           selectRegion(REGIONS[(idx + 1) % REGIONS.length].id);
@@ -565,13 +543,13 @@ export function buildStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): s
 </html>`;
 }
 
-export function downloadStandaloneSurveyHtml(initialVersion: PlanVersion = 'v2'): void {
-  const html = buildStandaloneSurveyHtml(initialVersion);
+export function downloadStandaloneSurveyHtml(): void {
+  const html = buildStandaloneSurveyHtml();
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `land-survey-map-abcd-${initialVersion}.html`;
+  link.download = 'land-survey-map-abcd-v1.html';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

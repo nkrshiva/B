@@ -1,16 +1,15 @@
 import React from 'react';
 import { ChevronDown, ChevronUp, Compass, Eye, Info, Layers, Map, X } from 'lucide-react';
 import {
-  SURVEY_PLANS,
+  COMPUTED_REGIONS,
+  REGION_BY_ID,
   formatNumber,
-  type PlanVersion,
   type ThemeMode,
   type UnitMode,
 } from '../data/surveyMath';
 import type { CameraPreset } from '../scene/SurveyScene3D';
 
 interface ControlDockProps {
-  planVersion: PlanVersion;
   selectedRegionId: string | null;
   unit: UnitMode;
   theme: ThemeMode;
@@ -26,7 +25,6 @@ interface ControlDockProps {
 }
 
 export const ControlDock: React.FC<ControlDockProps> = ({
-  planVersion,
   selectedRegionId,
   unit,
   theme,
@@ -40,9 +38,8 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   onToggleCollapsed,
   onOpenInspector,
 }) => {
-  const plan = SURVEY_PLANS[planVersion];
-  const regions = plan.regions;
-  const selectedRegion = selectedRegionId ? plan.regionById[selectedRegionId] : null;
+  const regions = COMPUTED_REGIONS;
+  const selectedRegion = selectedRegionId ? REGION_BY_ID[selectedRegionId] : null;
   const selectedAreaText = selectedRegion
     ? unit === 'kadi'
       ? `${formatNumber(selectedRegion.areaSqKadi, 1)} sq kadi`
@@ -220,9 +217,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                   className={`min-h-[30px] rounded-md px-1.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#9a632c] sm:min-h-[34px] sm:px-2 sm:text-xs ${
                     active
                       ? 'bg-[#9a632c] text-[#fcf9f2] dark:bg-[#d49b54] dark:text-[#141716]'
-                      : r.lockedInVersion
-                        ? 'text-[#7a7d77] hover:bg-[#f1e9da] hover:text-[#1f2421] dark:text-[#7c837e] dark:hover:bg-[#262b28] dark:hover:text-[#ede7dc]'
-                        : 'text-[#5d625c] hover:bg-[#f1e9da] hover:text-[#1f2421] dark:text-[#9fa69e] dark:hover:bg-[#262b28] dark:hover:text-[#ede7dc]'
+                      : 'text-[#5d625c] hover:bg-[#f1e9da] hover:text-[#1f2421] dark:text-[#9fa69e] dark:hover:bg-[#262b28] dark:hover:text-[#ede7dc]'
                   }`}
                 >
                   {r.shortName}

@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import {
   SURVEY_BOUNDS,
-  SURVEY_PLANS,
   SURVEY_POINTS,
-  type PlanVersion,
 } from '../data/surveyMath';
 import type { ProceduralTextureSet } from './textures';
 
@@ -21,7 +19,6 @@ export interface PropsController {
   root: THREE.Group;
   applyTheme: (dark: boolean) => void;
   setReliefScale: (scale: number) => void;
-  setPlanVersion: (version: PlanVersion) => void;
   dispose: () => void;
 }
 
@@ -254,28 +251,19 @@ export function createSurveyProps(
   const abUnitX = abDx / abLen;
   const abUnitZ = abDz / abLen;
 
-  const buildBollardsForVersion = (version: PlanVersion): THREE.Group => {
-    const grp = new THREE.Group();
-    grp.name = `road-bollards-${version}`;
-    const pts = SURVEY_PLANS[version].points;
-    for (const cutId of roadCuts) {
-      const wp = surveyToWorld(pts[cutId].x, pts[cutId].y, 0);
-      const relX =
-        (wp.x - roadGroup.position.x) * abUnitX +
-        (wp.z - roadGroup.position.z) * abUnitZ;
-      const bollard = new THREE.Mesh(bollardGeo, matBrass);
-      bollard.position.set(relX, 0.13, localCenterZ - roadWidth / 2 - 0.08);
-      bollard.castShadow = castShadows;
-      grp.add(bollard);
-    }
-    return grp;
-  };
-
-  const v1BollardsGroup = buildBollardsForVersion('v1');
-  const v2BollardsGroup = buildBollardsForVersion('v2');
-  v1BollardsGroup.visible = true;
-  v2BollardsGroup.visible = false;
-  roadGroup.add(v1BollardsGroup, v2BollardsGroup);
+  const bollardsGroup = new THREE.Group();
+  bollardsGroup.name = 'road-bollards-v1';
+  for (const cutId of roadCuts) {
+    const wp = surveyToWorld(SURVEY_POINTS[cutId].x, SURVEY_POINTS[cutId].y, 0);
+    const relX =
+      (wp.x - roadGroup.position.x) * abUnitX +
+      (wp.z - roadGroup.position.z) * abUnitZ;
+    const bollard = new THREE.Mesh(bollardGeo, matBrass);
+    bollard.position.set(relX, 0.13, localCenterZ - roadWidth / 2 - 0.08);
+    bollard.castShadow = castShadows;
+    bollardsGroup.add(bollard);
+  }
+  roadGroup.add(bollardsGroup);
 
   root.add(roadGroup);
 
@@ -461,10 +449,6 @@ export function createSurveyProps(
       for (const item of pillarNodes) {
         item.group.position.y = item.baseHeightOffset * scale + 0.01;
       }
-    },
-    setPlanVersion(version: PlanVersion) {
-      v1BollardsGroup.visible = version === 'v1';
-      v2BollardsGroup.visible = version === 'v2';
     },
     dispose() {
       for (const d of disposables) {
