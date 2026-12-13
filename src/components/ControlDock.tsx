@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, Compass, Eye, Info, Layers, Map, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Compass, Eye, EyeOff, Info, Layers, Map, X } from 'lucide-react';
 import {
   COMPUTED_REGIONS,
   REGION_BY_ID,
@@ -17,10 +17,12 @@ interface ControlDockProps {
   reliefScale: number;
   collapsed: boolean;
   inspectorOpen: boolean;
+  showMarkings: boolean;
   onSelectRegion: (id: string | null) => void;
   onSelectPreset: (preset: CameraPreset) => void;
   onChangeRelief: (scale: number) => void;
   onToggleCollapsed: () => void;
+  onToggleMarkings: () => void;
   onOpenInspector: () => void;
 }
 
@@ -32,10 +34,12 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   reliefScale,
   collapsed,
   inspectorOpen,
+  showMarkings,
   onSelectRegion,
   onSelectPreset,
   onChangeRelief,
   onToggleCollapsed,
+  onToggleMarkings,
   onOpenInspector,
 }) => {
   const regions = COMPUTED_REGIONS;
@@ -88,8 +92,8 @@ export const ControlDock: React.FC<ControlDockProps> = ({
         </div>
       )}
 
-      {/* Collapse / Expand Pill Handle (+ Mobile Details Shortcut when no region selected) */}
-      <div className="pointer-events-auto mb-1.5 flex items-center gap-1.5">
+      {/* Collapse / Expand Pill Handle + Floating Markings Toggle (+ Mobile Details Shortcut) */}
+      <div className="pointer-events-auto mb-1.5 flex flex-wrap items-center justify-center gap-1.5">
         <button
           type="button"
           onClick={onToggleCollapsed}
@@ -108,6 +112,35 @@ export const ControlDock: React.FC<ControlDockProps> = ({
             </>
           )}
           <span className="font-mono-tabular ml-0.5 text-[10px] opacity-70">H</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleMarkings}
+          aria-pressed={!showMarkings}
+          title={
+            showMarkings
+              ? 'Hide all floating markings on the 3D map (M)'
+              : 'Show floating markings on the 3D map (M)'
+          }
+          className={`inline-flex items-center gap-1.5 rounded-t-lg rounded-b-md border px-2.5 py-1 text-[11px] font-medium shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#9a632c] ${
+            !showMarkings
+              ? 'border-[#9a632c] bg-[#9a632c] text-[#fcf9f2] hover:bg-[#825122] dark:border-[#d49b54] dark:bg-[#d49b54] dark:text-[#141716] dark:hover:bg-[#e1ab66]'
+              : 'border-[#ddd3c1] bg-[#fcf9f2] text-[#5d625c] hover:text-[#1f2421] dark:border-[#2f3632] dark:bg-[#1d211f] dark:text-[#9fa69e] dark:hover:text-[#ede7dc]'
+          }`}
+        >
+          {showMarkings ? (
+            <>
+              <EyeOff className="h-3.5 w-3.5" />
+              <span>Hide Markings</span>
+            </>
+          ) : (
+            <>
+              <Eye className="h-3.5 w-3.5" />
+              <span>Show Markings</span>
+            </>
+          )}
+          <span className="font-mono-tabular ml-0.5 text-[10px] opacity-70">M</span>
         </button>
 
         {!selectedRegion && !inspectorOpen && (

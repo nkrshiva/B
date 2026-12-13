@@ -25,6 +25,7 @@ interface SurveyScene3DProps {
   cameraTrigger: number;
   reliefScale: number;
   inspectorOpen: boolean;
+  showMarkings: boolean;
   onSelectRegion: (id: string | null) => void;
   onHoverRegion: (id: string | null) => void;
 }
@@ -75,6 +76,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
   cameraTrigger,
   reliefScale,
   inspectorOpen,
+  showMarkings,
   onSelectRegion,
   onHoverRegion,
 }) => {
@@ -94,6 +96,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     theme,
     reliefScale,
     inspectorOpen,
+    showMarkings,
     onSelectRegion,
     onHoverRegion,
   });
@@ -105,6 +108,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     theme,
     reliefScale,
     inspectorOpen,
+    showMarkings,
     onSelectRegion,
     onHoverRegion,
   };
@@ -503,6 +507,7 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
 
     // Projection helper for semantic DOM overlay labels
     const updateProjectedLabels = () => {
+      if (!stateRef.current.showMarkings) return;
       const width = container.clientWidth || window.innerWidth;
       const height = container.clientHeight || window.innerHeight;
       const {
@@ -866,10 +871,10 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
     sceneApiRef.current?.applyTheme(theme === 'dark');
   }, [theme]);
 
-  // React to selection / hover / unit changes
+  // React to selection / hover / unit / markings visibility changes
   useEffect(() => {
     sceneApiRef.current?.requestRender();
-  }, [selectedRegionId, hoveredRegionId, unit]);
+  }, [selectedRegionId, hoveredRegionId, unit, showMarkings]);
 
   // React to relief scale changes
   useEffect(() => {
@@ -903,7 +908,10 @@ export const SurveyScene3D: React.FC<SurveyScene3DProps> = ({
       )}
 
       {/* Projected Semantic DOM Labels Overlay */}
-      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+      <div
+        aria-hidden={!showMarkings}
+        className={`pointer-events-none absolute inset-0 z-10 overflow-hidden ${showMarkings ? '' : 'hidden'}`}
+      >
         {/* Approach Road Label */}
         <div
           ref={roadLabelRef}

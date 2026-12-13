@@ -24,6 +24,7 @@ export default function App() {
   const [reliefScale, setReliefScale] = useState(1.0);
   const [inspectorOpen, setInspectorOpen] = useState(isDesktopViewport);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [showMarkings, setShowMarkings] = useState(true);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   // Sync Tailwind v4 .dark class on <html>
@@ -79,6 +80,8 @@ export default function App() {
         setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
       } else if (e.key === 'h' || e.key === 'H') {
         setDockCollapsed((prev) => !prev);
+      } else if (e.key === 'm' || e.key === 'M') {
+        setShowMarkings((prev) => !prev);
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault();
         setSelectedRegionId((curr) => {
@@ -118,6 +121,7 @@ export default function App() {
           cameraTrigger={cameraTrigger}
           reliefScale={reliefScale}
           inspectorOpen={inspectorOpen}
+          showMarkings={showMarkings}
           onSelectRegion={handleSelectRegion}
           onHoverRegion={setHoveredRegionId}
         />
@@ -259,10 +263,12 @@ export default function App() {
         reliefScale={reliefScale}
         collapsed={dockCollapsed}
         inspectorOpen={inspectorOpen}
+        showMarkings={showMarkings}
         onSelectRegion={handleSelectRegion}
         onSelectPreset={handleSelectPreset}
         onChangeRelief={setReliefScale}
         onToggleCollapsed={() => setDockCollapsed((prev) => !prev)}
+        onToggleMarkings={() => setShowMarkings((prev) => !prev)}
         onOpenInspector={() => setInspectorOpen(true)}
       />
     </div>

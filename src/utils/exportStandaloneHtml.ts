@@ -182,13 +182,14 @@ export function buildStandaloneSurveyHtml(): string {
           <button id="btnFeet" type="button">Feet</button>
         </div>
         <button id="btnWhole" class="btn-outline" type="button">Whole Land</button>
+        <button id="btnMarkings" class="btn-outline" type="button" aria-pressed="false">Hide Markings</button>
         <button id="btnTheme" class="btn-outline" type="button" aria-label="Toggle light or dark mode">Light Mode</button>
       </div>
     </header>
     <main>
       <section class="map-stage" aria-label="Interactive land survey map">
         <svg id="surveySvg" class="survey-svg" viewBox="-42 -42 296 385" role="img" aria-label="Cadastral survey map of plot ABCD"></svg>
-        <p class="hint">Click any parcel or use Arrow keys to inspect. Press Esc for overview.</p>
+        <p class="hint">Click any parcel or use Arrow keys to inspect. Press M to hide markings, Esc for overview.</p>
       </section>
       <aside id="detailsPanel" aria-live="polite"></aside>
     </main>
@@ -259,7 +260,7 @@ export function buildStandaloneSurveyHtml(): string {
 
       const PLAN = compilePlan(RAW_PLAN);
 
-      let state = { selected: null, unit: 'kadi', theme: 'dark' };
+      let state = { selected: null, unit: 'kadi', theme: 'dark', showMarkings: true };
       const svg = document.getElementById('surveySvg');
       const panel = document.getElementById('detailsPanel');
       const planNote = document.getElementById('planNote');
@@ -314,11 +315,13 @@ export function buildStandaloneSurveyHtml(): string {
         svg.appendChild(el('line', { x1: sx(c1.x), y1: sy(c1.y), x2: sx(c2.x), y2: sy(c2.y), stroke: '#efe7d8', 'stroke-width': 1.2, 'stroke-dasharray': '7 6', opacity: 0.75 }));
         const roadMidX = sx((c1.x + c2.x) / 2), roadMidY = sy((c1.y + c2.y) / 2);
         const roadDeg = (Math.atan2(sy(c2.y) - sy(c1.y), sx(c2.x) - sx(c1.x)) * 180) / Math.PI;
-        svg.appendChild(el('text', {
-          x: roadMidX, y: roadMidY + 2.5, 'text-anchor': 'middle',
-          transform: 'rotate(' + roadDeg.toFixed(2) + ' ' + roadMidX.toFixed(2) + ' ' + roadMidY.toFixed(2) + ')',
-          fill: '#f8f2e6', 'font-size': 7.5, 'letter-spacing': '0.12em'
-        }, 'ROAD (ALONG AB)'));
+        if (state.showMarkings) {
+          svg.appendChild(el('text', {
+            x: roadMidX, y: roadMidY + 2.5, 'text-anchor': 'middle',
+            transform: 'rotate(' + roadDeg.toFixed(2) + ' ' + roadMidX.toFixed(2) + ' ' + roadMidY.toFixed(2) + ')',
+            fill: '#f8f2e6', 'font-size': 7.5, 'letter-spacing': '0.12em'
+          }, 'ROAD (ALONG AB)'));
+        }
 
         // Draw surface regions
         REGIONS.filter(r => r.id !== 'whole-land').forEach(r => {
@@ -335,14 +338,16 @@ export function buildStandaloneSurveyHtml(): string {
           r.pieces.forEach(p => {
             const ptsStr = p.pts.map(pt => sx(pt.x) + ',' + sy(pt.y)).join(' ');
             g.appendChild(el('polygon', { points: ptsStr, fill: col.fill, stroke: col.stroke, 'stroke-width': isSel ? 2.2 : 1.1 }));
-            const lbl = r.id === 'mutual-road' ? 'Mutual Road (EHJI)' : r.name;
-            g.appendChild(el('text', {
-              x: sx(p.c.x), y: sy(p.c.y) + 2.5, 'text-anchor': 'middle',
-              fill: 'var(--ink)',
-              'font-size': r.id === 'mutual-road' ? 6.5 : r.id === 'part-5' ? 6.4 : 7.5,
-              'font-weight': 600,
-              'pointer-events': 'none'
-            }, lbl));
+            if (state.showMarkings) {
+              const lbl = r.id === 'mutual-road' ? 'Mutual Road (EHJI)' : r.name;
+              g.appendChild(el('text', {
+                x: sx(p.c.x), y: sy(p.c.y) + 2.5, 'text-anchor': 'middle',
+                fill: 'var(--ink)',
+                'font-size': r.id === 'mutual-road' ? 6.5 : r.id === 'part-5' ? 6.4 : 7.5,
+                'font-weight': 600,
+                'pointer-events': 'none'
+              }, lbl));
+            }
           });
           g.addEventListener('click', (e) => { e.stopPropagation(); selectRegion(isSel ? null : r.id); });
           g.addEventListener('keydown', (e) => {
@@ -362,36 +367,38 @@ export function buildStandaloneSurveyHtml(): string {
 
         // Vertex labels
         const selReg = REGIONS.find(r => r.id === state.selected);
-        const visibleIds = new Set(['A','B','C','D','E','F','G','H','I','J']);
-        if (selReg) selReg.verts.forEach(v => visibleIds.add(v.id));
-        visibleIds.forEach(id => {
-          const pt = POINTS[id];
-          svg.appendChild(el('circle', { cx: sx(pt.x), cy: sy(pt.y), r: pt.tier === 'primary' ? 2.5 : 2, fill: 'var(--accent)' }));
-          const dx = pt.x < 5 ? -9 : pt.x > 205 ? 9 : 0;
-          const dy = pt.y < 32 ? 10 : pt.y > 290 ? -6 : -5;
-          svg.appendChild(el('text', {
-            x: sx(pt.x) + dx, y: sy(pt.y) + dy, 'text-anchor': 'middle',
-            fill: 'var(--ink)', 'font-size': 7.5, 'font-weight': 600, 'pointer-events': 'none'
-          }, id));
-        });
-
-        // Selected region edge lengths on map
-        if (selReg) {
-          selReg.pieces.forEach(p => {
-            p.edges.forEach(edge => {
-              const mx = sx(edge.mid.x), my = sy(edge.mid.y);
-              const txt = fmtShort(edge.lenK);
-              const w = txt.length * 4.4 + 8;
-              svg.appendChild(el('rect', {
-                x: mx - w / 2, y: my - 6.5, width: w, height: 11, rx: 3,
-                fill: 'var(--label-bg)', stroke: 'var(--accent)', 'stroke-width': 0.8
-              }));
-              svg.appendChild(el('text', {
-                x: mx, y: my + 1.5, 'text-anchor': 'middle',
-                fill: 'var(--ink)', 'font-size': 6.4, class: 'mono', 'font-weight': 600
-              }, txt));
-            });
+        if (state.showMarkings) {
+          const visibleIds = new Set(['A','B','C','D','E','F','G','H','I','J']);
+          if (selReg) selReg.verts.forEach(v => visibleIds.add(v.id));
+          visibleIds.forEach(id => {
+            const pt = POINTS[id];
+            svg.appendChild(el('circle', { cx: sx(pt.x), cy: sy(pt.y), r: pt.tier === 'primary' ? 2.5 : 2, fill: 'var(--accent)' }));
+            const dx = pt.x < 5 ? -9 : pt.x > 205 ? 9 : 0;
+            const dy = pt.y < 32 ? 10 : pt.y > 290 ? -6 : -5;
+            svg.appendChild(el('text', {
+              x: sx(pt.x) + dx, y: sy(pt.y) + dy, 'text-anchor': 'middle',
+              fill: 'var(--ink)', 'font-size': 7.5, 'font-weight': 600, 'pointer-events': 'none'
+            }, id));
           });
+
+          // Selected region edge lengths on map
+          if (selReg) {
+            selReg.pieces.forEach(p => {
+              p.edges.forEach(edge => {
+                const mx = sx(edge.mid.x), my = sy(edge.mid.y);
+                const txt = fmtShort(edge.lenK);
+                const w = txt.length * 4.4 + 8;
+                svg.appendChild(el('rect', {
+                  x: mx - w / 2, y: my - 6.5, width: w, height: 11, rx: 3,
+                  fill: 'var(--label-bg)', stroke: 'var(--accent)', 'stroke-width': 0.8
+                }));
+                svg.appendChild(el('text', {
+                  x: mx, y: my + 1.5, 'text-anchor': 'middle',
+                  fill: 'var(--ink)', 'font-size': 6.4, class: 'mono', 'font-weight': 600
+                }, txt));
+              });
+            });
+          }
         }
       }
 
@@ -503,8 +510,17 @@ export function buildStandaloneSurveyHtml(): string {
         renderPanel();
       }
 
+      function toggleMarkings() {
+        state.showMarkings = !state.showMarkings;
+        const btn = document.getElementById('btnMarkings');
+        btn.textContent = state.showMarkings ? 'Hide Markings' : 'Show Markings';
+        btn.setAttribute('aria-pressed', state.showMarkings ? 'false' : 'true');
+        renderMap();
+      }
+
       svg.addEventListener('click', () => { if (state.selected) selectRegion(null); });
       document.getElementById('btnWhole').addEventListener('click', () => selectRegion(state.selected === 'whole-land' ? null : 'whole-land'));
+      document.getElementById('btnMarkings').addEventListener('click', toggleMarkings);
       document.getElementById('btnKadi').addEventListener('click', () => {
         state.unit = 'kadi';
         document.getElementById('btnKadi').classList.add('active');
@@ -526,6 +542,7 @@ export function buildStandaloneSurveyHtml(): string {
       window.addEventListener('keydown', (e) => {
         const REGIONS = getPlan().REGIONS;
         if (e.key === 'Escape') { selectRegion(null); return; }
+        if (e.key === 'm' || e.key === 'M') { toggleMarkings(); return; }
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
           const idx = REGIONS.findIndex(r => r.id === state.selected);
           selectRegion(REGIONS[(idx + 1) % REGIONS.length].id);
